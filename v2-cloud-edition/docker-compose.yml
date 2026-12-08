@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  airkitchen-v2:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: airkitchen-sales-v2
+    restart: unless-stopped
+    ipc: host
+    shm_size: '2gb'
+    ports:
+      - "5000:5000"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=5000
+      - HEADLESS=true
+      - DRY_RUN=true
+      - NO_BROWSER=true
+      - TZ=Asia/Manila
+    volumes:
+      - ./browser_profiles:/app/browser_profiles
+      - ./config.json:/app/config.json
+      - ./sales_records.csv:/app/sales_records.csv
+      - ./sales_records.txt:/app/sales_records.txt
+      - ./eod_yesterday.json:/app/eod_yesterday.json
+      - ./logs:/app/logs
+    deploy:
+      resources:
+        limits:
+          cpus: '3.0'
+          memory: 6G
+        reservations:
+          cpus: '0.5'
+          memory: 1G
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+
+  # Optional Cloudflare Tunnel service (Uncomment and set TUNNEL_TOKEN if using Docker tunnel)
+  # cloudflare-tunnel:
+  #   image: cloudflare/cloudflared:latest
+  #   container_name: airkitchen-tunnel
+  #   restart: unless-stopped
+  #   command: tunnel run
+  #   environment:
+  #     - TUNNEL_TOKEN=${TUNNEL_TOKEN}

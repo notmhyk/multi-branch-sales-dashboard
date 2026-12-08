@@ -1,0 +1,36 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environments & Local Configs
+.env
+.venv
+venv/
+ENV/
+
+# Browser Profiles, Session Data & Cookies (CRITICAL: NEVER COMMIT)
+browser_profiles/
+storage_state/
+*.session
+*.cookie*
+Singleton*
+Cookies*
+
+# Sensitive Credentials & Private Keys
+google_credentials.json
+credentials*.json
+*.pem
+*.key
+
+# Data Exports & Runtime Snapshots
+sales_records.csv
+sales_records.txt
+eod_yesterday.json
+*.log
+
+# OS & Editor Artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

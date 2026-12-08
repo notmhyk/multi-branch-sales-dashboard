@@ -1,0 +1,25 @@
+[Unit]
+Description=AirKitchen Sales Dashboard V2 — Cloud Edition Service
+After=network.target network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/airkitchen-v2
+EnvironmentFile=/opt/airkitchen-v2/.env
+ExecStart=/opt/airkitchen-v2/venv/bin/python web_app.py
+Restart=always
+RestartSec=10
+KillMode=mixed
+TimeoutStopSec=30
+
+# Hardening & Security Directives
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/opt/airkitchen-v2
+
+[Install]
+WantedBy=multi-user.target

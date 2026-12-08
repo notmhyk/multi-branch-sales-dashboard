@@ -1,0 +1,105 @@
+name: AirKitchen Scheduled Scraper
+
+# Concurrency group ensures only ONE scraper runs at any time
+concurrency:
+  group: airkitchen-scrape
+  cancel-in-progress: false
+
+# Restrict permissions to the bare minimum
+permissions:
+  contents: read
+
+on:
+  # Manual trigger for controlled testing and on-demand scraping
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry Run Mode (True = Validate payload without modifying live Google Sheet)'
+        type: boolean
+        required: true
+        default: true
+      eod:
+        description: 'End of Day Scrape (Yesterday figures)'
+        type: boolean
+        required: false
+        default: false
+      mock_mode:
+        description: 'Mock Mode (Use synthetic data for offline CI pipeline testing)'
+        type: boolean
+        required: false
+        default: false
+
+  # SCHEDULED CRON TRIGGER
+  # NOTE: Initially commented out for security and safety.
+  # To enable hourly execution after approved cutover, uncomment the schedule block below:
+  # schedule:
+  #   # Runs every hour at minute 0 (UTC). (UTC 1:00 = 9:00 AM Manila Time)
+  #   - cron: '0 * * * *'
+
+jobs:
+  scrape-and-sync:
+    name: Run Sales Scraper
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      TZ: Asia/Manila
+      DRY_RUN: ${{ inputs.dry_run != false && 'true' || 'false' }}
+      TEST_WEBHOOK_URL: ${{ secrets.TEST_WEBHOOK_URL }}
+      CI_MOCK: ${{ inputs.mock_mode == true && 'true' || 'false' }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Cache Playwright Chromium Binary
+        uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
+
+      - name: Install Playwright Chromium & System Dependencies
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: |
+          playwright install --with-deps chromium
+
+      - name: Install Chromium OS Libraries (Cache Hit Fallback)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: |
+          playwright install-deps chromium
+
+      - name: Execute One-Shot Scraper
+        run: |
+          FLAGS=""
+          if [ "${{ inputs.dry_run }}" != "false" ]; then
+            FLAGS="$FLAGS --dry-run"
+          else
+            FLAGS="$FLAGS --no-dry-run"
+          fi
+          if [ "${{ inputs.eod }}" = "true" ]; then
+            FLAGS="$FLAGS --eod"
+          fi
+          if [ "${{ inputs.mock_mode }}" = "true" ]; then
+            FLAGS="$FLAGS --mock"
+          fi
+          python run_scheduled_scrape.py $FLAGS
+
+      - name: Upload Non-Sensitive Execution Summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run-summary-${{ github.run_number }}
+          path: run_summary.json
+          retention-days: 7
